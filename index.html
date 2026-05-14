@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fupa Snack - Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{--primary:#fff;--accent:#29b6f6;--text:#333;--muted:#666;--border:#e0e0e0;--shadow:0 8px 30px rgba(0,0,0,.08)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,sans-serif;background:linear-gradient(135deg,#e8f7ff,#f9fbff);color:var(--text);min-height:100vh;display:grid;place-items:center;padding:20px}
+    .card{width:min(100%,380px);background:var(--primary);border-radius:20px;box-shadow:var(--shadow);padding:28px}
+    h1{margin:0 0 8px;font-family:Montserrat,sans-serif;font-size:28px;text-align:center}
+    .sub{margin:0 0 24px;color:var(--muted);text-align:center;font-size:14px}
+    label{display:block;margin:0 0 6px;font-weight:600;font-size:14px}
+    input{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;font-size:15px;outline:none}
+    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(41,182,246,.15)}
+    .field{margin-bottom:16px}
+    button{width:100%;border:0;border-radius:12px;background:var(--accent);color:#fff;padding:12px 14px;font-weight:700;font-size:15px;cursor:pointer}
+    button:disabled{opacity:.75;cursor:not-allowed}
+    .msg{margin-top:14px;min-height:20px;font-size:14px;color:var(--muted);text-align:center}
+    .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;vertical-align:-3px;margin-right:8px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h1>Fupa Snack</h1>
+    <p class="sub">Masuk dengan akun yang telah diberikan</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="Masukkan email" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="Masukkan password" required>
+      </div>
+      <button id="loginBtn" type="submit"><span id="loginText">Login</span></button>
+    </form>
+    <div class="msg" id="msg">Gunakan email dan password yang telah diberikan</div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCP9CCaVgti8Iz2CG8m_mcXAr-dSSZ9KVo",
+      authDomain: "fupasnack1.firebaseapp.com",
+      projectId: "fupasnack1",
+      storageBucket: "fupasnack1.firebasestorage.app",
+      messagingSenderId: "1053804570791",
+      appId: "1:1053804570791:web:edb758044ed7d6bda51382"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const LOGIN_PAGE = 'index.html';
+    const KARYAWAN_PAGE = 'karyawan.html';
+    const ADMIN_PAGE = 'admin.html';
+
+    const form = document.getElementById('loginForm');
+    const btn = document.getElementById('loginBtn');
+    const text = document.getElementById('loginText');
+    const msg = document.getElementById('msg');
+
+    async function getUserData(uid, fallbackEmail) {
+      const doc = await db.collection('users').doc(uid).get();
+      if (doc.exists) return doc.data();
+      const userData = {
+        nama: fallbackEmail ? fallbackEmail.split('@')[0] : 'User',
+        email: fallbackEmail || '',
+        role: 'Karyawan'
+      };
+      await db.collection('users').doc(uid).set(userData);
+      return userData;
+    }
+
+    async function redirectByRole(user) {
+      const userData = await getUserData(user.uid, user.email);
+      const role = userData.role || 'Karyawan';
+      window.location.replace(role === 'Admin' ? ADMIN_PAGE : KARYAWAN_PAGE);
+    }
+
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) return;
+      try {
+        await redirectByRole(user);
+      } catch (err) {
+        console.error(err);
+        msg.textContent = 'Gagal membaca data pengguna: ' + err.message;
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      btn.disabled = true;
+      text.innerHTML = '<span class="spinner"></span>Memproses...';
+      msg.textContent = 'Sedang masuk...';
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+        msg.textContent = 'Berhasil masuk...';
+      } catch (err) {
+        msg.textContent = 'Login gagal: ' + err.message;
+        btn.disabled = false;
+        text.textContent = 'Login';
+      }
+    });
+  </script>
+</body>
+</html>
